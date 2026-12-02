@@ -123,8 +123,11 @@ configuration; that publish binds it to this repository's identity.
 Then release with **Actions → publish → Run workflow**:
 
 - `patch` / `minor` / `major` — the job runs `npm version`, pushes the release
-  commit and tag to `main`, publishes, and creates the GitHub release.
-- `none` — publishes the version already in `package.json`.
+  commit and tag to `main`, publishes, and creates the GitHub release. A
+  version that is published, tagged *and* released counts as finished; anything
+  else is an unfinished release, so a rerun continues it instead of bumping
+  twice.
+- `none` — publishes the version already in `package.json` without bumping.
 
 Pushing a `v*` tag yourself runs the same job, with a check that the tag matches
 `package.json`; an already-published version is skipped so a failed release step

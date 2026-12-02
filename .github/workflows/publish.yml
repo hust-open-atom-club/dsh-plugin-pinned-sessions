@@ -65,11 +65,45 @@ jobs:
             if (!ok) { console.error('npm >= 11.5.1 is required for OIDC publishing'); process.exit(1) }
           "
 
-      - name: Bump the version
-        if: github.event_name == 'workflow_dispatch' && inputs.bump != 'none'
+      # Both the bump commit and an unbumped tag are authored here, so the
+      # identity is configured before either can run.
+      - name: Configure the release git identity
+        if: github.event_name == 'workflow_dispatch'
         run: |
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+
+      # A dispatch is resumable: a failed run leaves an unfinished release on the
+      # manifest version (unpublished, untagged, or without a release), and a
+      # rerun continues it instead of bumping a second time. Only a version that
+      # is published, tagged and released counts as finished, so the next dispatch
+      # starts a new one.
+      - name: Decide whether this run starts a new version
+        id: state
+        if: github.event_name == 'workflow_dispatch' && inputs.bump != 'none'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          name=$(node -p 'require("./package.json").name')
+          version=$(node -p 'require("./package.json").version')
+          tag="v$version"
+          published=false
+          tagged=false
+          released=false
+          if npm view "$name@$version" version >/dev/null 2>&1; then published=true; fi
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1; then tagged=true; fi
+          if gh release view "$tag" >/dev/null 2>&1; then released=true; fi
+          echo "$tag: published=$published tagged=$tagged released=$released"
+          if [ "$published" = true ] && [ "$tagged" = true ] && [ "$released" = true ]; then
+            echo "bump=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "bump=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::$tag is an unfinished release; continuing it instead of bumping again"
+          fi
+
+      - name: Bump the version
+        if: github.event_name == 'workflow_dispatch' && inputs.bump != 'none' && steps.state.outputs.bump == 'true'
+        run: |
           npm version "${{ inputs.bump }}" -m 'chore(release): %s'
           git push origin 'HEAD:main' --follow-tags
 
