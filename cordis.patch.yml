@@ -1,0 +1,5 @@
+# Bundle layer for the pinned-sessions plugin. The row id is what a profile
+# patch targets to change settings below.
+- insert:
+    - id: pinned-sessions
+      name: dsh-plugin-pinned-sessions
