@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Pinned sessions",
+    "description": "Adds a Pinned section at the top of the left sidebar: pinned sessions appear there as aliases while staying inside their own workspace; click to open, hover to unpin."
+  }
+}

@@ -22,6 +22,10 @@ the workspace tree — the Codex-style layout.
 
 ![The alias opens the session while it stays in its workspace](docs/pinned-alias-open.png)
 
+The Plugins page lists it as **置顶会话 / Pinned sessions** with its own pin icon:
+`locale/{zh,en}.json` carries the `meta.title`/`meta.description` pair, and
+`exports["./icon"]` carries the SVG the inventory serves.
+
 ## Requirements
 
 - DeepSeek Harness client `0.2.2-rc.5` (the plugin wraps the `sidebar.workspaces`

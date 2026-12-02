@@ -202,3 +202,17 @@ test('applying mounts one stylesheet built from the sidebar design tokens', asyn
   assert.ok(css.includes('[data-sidebar-scrollport] .dsh-pinned-host'), 'the host hides on the collapsed rail')
   assert.ok(!css.includes('undefined'), 'no broken token interpolation')
 })
+test('the package carries the display name and icon the Plugins page reads', async () => {
+  const manifest = JSON.parse(await read('package.json'))
+  assert.equal(manifest.exports['./icon'], './icon.svg', 'the icon export is what the inventory serves')
+  assert.equal(manifest.exports['./locale/*.json'], './locale/*.json')
+  assert.ok(manifest.files.includes('icon.svg'), 'the icon must ship in the tarball')
+  assert.ok(manifest.files.includes('locale/*.json'), 'the locale metadata must ship in the tarball')
+  for (const [locale, title] of [['zh', '置顶会话'], ['en', 'Pinned sessions']]) {
+    const meta = JSON.parse(await read('locale/' + locale + '.json'))
+    assert.equal(meta.meta.title, title)
+    assert.ok(typeof meta.meta.description === 'string' && meta.meta.description.length > 20)
+  }
+  const icon = await read('icon.svg')
+  assert.match(icon, /^<svg[^>]+viewBox="0 0 512 512"/)
+})

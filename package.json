@@ -25,15 +25,20 @@
   "exports": {
     ".": "./lib/index.js",
     "./client": "./lib/client.js",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
   },
   "files": [
     "lib",
+    "locale/*.json",
+    "icon.svg",
     "cordis.patch.yml",
     "README.md"
   ],
   "engines": {
-    "node": ">=20"
+    "node": ">=20",
+    "dsh": ">=0.2.0-0"
   },
   "scripts": {
     "test": "node --test test/*.test.mjs"
@@ -48,5 +53,6 @@
   },
   "publishConfig": {
     "access": "public"
-  }
+  },
+  "icon": "icon.svg"
 }
