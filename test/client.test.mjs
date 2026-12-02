@@ -219,3 +219,10 @@ test('the package carries the display name and icon the Plugins page reads', asy
     assert.ok(icon.toLowerCase().includes(fill), 'missing layer ' + fill)
   }
 })
+test('the package licence matches the LICENSE file', async () => {
+  const manifest = JSON.parse(await read('package.json'))
+  const licence = await read('LICENSE')
+  assert.equal(manifest.license, 'MIT')
+  assert.match(licence, /^MIT License/)
+  assert.match(licence, /Permission is hereby granted, free of charge/)
+})
