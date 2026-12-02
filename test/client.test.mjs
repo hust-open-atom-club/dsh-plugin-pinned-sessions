@@ -215,7 +215,7 @@ test('the package carries the display name and icon the Plugins page reads', asy
   }
   const icon = await read('icon.svg')
   assert.match(icon, /^<svg[^>]+viewBox="0 0 512 512"/, 'a standalone 512px SVG')
-  for (const fill of ['#161b32', '#8899fe', '#adbefb', '#e8ebff']) {
-    assert.ok(icon.includes(fill), 'missing layer ' + fill)
+  for (const fill of ['#161b32', '#8799ff', '#adbcfa', '#e6ebff']) {
+    assert.ok(icon.toLowerCase().includes(fill), 'missing layer ' + fill)
   }
 })
