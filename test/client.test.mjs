@@ -204,15 +204,16 @@ test('applying mounts one stylesheet built from the sidebar design tokens', asyn
 })
 test('the package carries the display name and icon the Plugins page reads', async () => {
   const manifest = JSON.parse(await read('package.json'))
-  assert.equal(manifest.exports['./icon'], './icon.svg', 'the icon export is what the inventory serves')
+  assert.equal(manifest.exports['./icon'], './icon.png', 'the icon export is what the inventory serves')
   assert.equal(manifest.exports['./locale/*.json'], './locale/*.json')
-  assert.ok(manifest.files.includes('icon.svg'), 'the icon must ship in the tarball')
+  assert.ok(manifest.files.includes('icon.png'), 'the icon must ship in the tarball')
   assert.ok(manifest.files.includes('locale/*.json'), 'the locale metadata must ship in the tarball')
   for (const [locale, title] of [['zh', '置顶会话'], ['en', 'Pinned sessions']]) {
     const meta = JSON.parse(await read('locale/' + locale + '.json'))
     assert.equal(meta.meta.title, title)
     assert.ok(typeof meta.meta.description === 'string' && meta.meta.description.length > 20)
   }
-  const icon = await read('icon.svg')
-  assert.match(icon, /^<svg[^>]+viewBox="0 0 512 512"/)
+  const icon = await readFile(new URL('../icon.png', import.meta.url))
+  assert.equal(icon.subarray(1, 4).toString('latin1'), 'PNG', 'the icon is a PNG')
+  assert.equal(icon.subarray(16, 20).readUInt32BE(0), 512, 'the icon is 512px wide')
 })

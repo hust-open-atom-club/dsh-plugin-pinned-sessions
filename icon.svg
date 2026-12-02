@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-labelledby="title">
-  <title id="title">置顶会话 / Pinned sessions</title>
-  <rect x="16" y="16" width="480" height="480" rx="112" fill="#EEF0FF"/>
-  <circle cx="256" cy="170" r="74" fill="#4D6BFE"/>
-  <path d="M186 246h140a8 8 0 0 1 7.7 10.2l-21.4 76A8 8 0 0 1 304.6 338h-97.2a8 8 0 0 1-7.7-5.8l-21.4-76A8 8 0 0 1 186 246z" fill="#4D6BFE"/>
-  <rect x="240" y="322" width="32" height="118" rx="16" fill="#2B3A8F"/>
-</svg>
