@@ -12,8 +12,11 @@ the workspace tree — the Codex-style layout.
 - Nothing is stored twice: the section renders the existing registry-global pin
   set (`workspace.pinSession` / `workspace/unpinSession`), so pins made from
   the session row, the context menu, or a shortcut all appear here.
+- Keyboard: a row is a tab stop, Enter/Space opens it, and Tab reaches its
+  unpin action (Enter unpins).
 - Collapsed rail renders no section; archived sessions and subagent children are
-  filtered out; the current session is highlighted.
+  filtered out; the current session is highlighted; disposing the plugin puts the
+  core browser back exactly as it found it.
 
 ![Pinned section above the workspace tree](docs/pinned-section.png)
 
