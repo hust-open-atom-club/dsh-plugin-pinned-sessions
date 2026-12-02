@@ -1,0 +1,182 @@
+name: publish
+
+# Release through npm trusted publishing: the registry accepts this workflow by
+# OIDC identity, so the repository stores no npm token. Configure the trusted
+# publisher once on npmjs.com (package settings -> Trusted Publisher):
+#
+#   organization: hust-open-atom-club
+#   repository: dsh-plugin-pinned-sessions
+#   workflow filename: publish.yml
+#   allowed actions: npm publish   (stage publish is always allowed)
+#
+# The first successful publish must happen within two days of creating the
+# configuration, and it binds the configuration to this repository identity.
+#
+# Two ways to release:
+#   * Actions -> publish -> Run workflow, picking patch/minor/major (or "none"
+#     to publish the version already in package.json). The workflow bumps,
+#     commits, tags, publishes and opens the GitHub release.
+#   * push a "v*" tag yourself; the same job verifies the tag against the
+#     manifest and publishes.
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: 'Version bump (none publishes the manifest version as-is)'
+        type: choice
+        options: [patch, minor, major, none]
+        default: patch
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write # push the release commit and tag, create the GitHub release
+  id-token: write # npm trusted publishing over OIDC
+
+# One release at a time: a bump must not race another bump on main.
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: publish
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # No registry-url here on purpose: it would write an .npmrc auth-token
+      # placeholder, and trusted publishing must run without a token.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - name: Check the toolchain supports trusted publishing
+        run: |
+          node --version
+          npm --version
+          node -e "
+            const [major, minor, patch] = require('child_process')
+              .execSync('npm --version').toString().trim().split('.').map(Number)
+            const ok = major > 11 || (major === 11 && (minor > 5 || (minor === 5 && patch >= 1)))
+            if (!ok) { console.error('npm >= 11.5.1 is required for OIDC publishing'); process.exit(1) }
+          "
+
+      # Both the bump commit and an unbumped tag are authored here, so the
+      # identity is configured before either can run.
+      - name: Configure the release git identity
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+
+      # A dispatch is resumable: a failed run leaves an unfinished release on the
+      # manifest version (unpublished, untagged, or without a release), and a
+      # rerun continues it instead of bumping a second time. Only a version that
+      # is published, tagged and released counts as finished, so the next dispatch
+      # starts a new one.
+      - name: Decide whether this run starts a new version
+        id: state
+        if: github.event_name == 'workflow_dispatch' && inputs.bump != 'none'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          name=$(node -p 'require("./package.json").name')
+          version=$(node -p 'require("./package.json").version')
+          tag="v$version"
+          published=false
+          tagged=false
+          released=false
+          if npm view "$name@$version" version >/dev/null 2>&1; then published=true; fi
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1; then tagged=true; fi
+          if gh release view "$tag" >/dev/null 2>&1; then released=true; fi
+          echo "$tag: published=$published tagged=$tagged released=$released"
+          if [ "$published" = true ] && [ "$tagged" = true ] && [ "$released" = true ]; then
+            echo "bump=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "bump=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::$tag is an unfinished release; continuing it instead of bumping again"
+          fi
+
+      - name: Bump the version
+        if: github.event_name == 'workflow_dispatch' && inputs.bump != 'none' && steps.state.outputs.bump == 'true'
+        run: |
+          npm version "${{ inputs.bump }}" -m 'chore(release): %s'
+          git push origin 'HEAD:main' --follow-tags
+
+      - name: Resolve the release identity
+        id: release
+        run: |
+          version=$(node -p 'require("./package.json").version')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF_TYPE" = 'tag' ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "tag $GITHUB_REF_NAME does not match the manifest version $version" >&2
+            exit 1
+          fi
+
+      # A "none" release reuses a version whose tag may not exist yet; the bumped
+      # path already pushed it through --follow-tags.
+      - name: Ensure the release tag exists
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          tag='${{ steps.release.outputs.tag }}'
+          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null 2>&1; then
+            echo "tag $tag already exists"
+          else
+            git tag -a "$tag" -m "$tag"
+            git push origin "$tag"
+          fi
+
+      # A resumed release must publish the commit the tag points at, not whatever
+      # `main` looks like now: the release and the tarball have to describe the
+      # same tree. A tag trigger already checked out that commit.
+      - name: Align the checkout with the release tag
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          tag='${{ steps.release.outputs.tag }}'
+          head=$(git rev-parse HEAD)
+          if git rev-parse -q --verify "refs/tags/$tag^{commit}" >/dev/null; then
+            tagged=$(git rev-parse "refs/tags/$tag^{commit}")
+          else
+            git fetch -q --no-tags origin "refs/tags/$tag:refs/tags/$tag"
+            tagged=$(git rev-parse "refs/tags/$tag^{commit}")
+          fi
+          if [ "$head" != "$tagged" ]; then
+            echo "::notice::HEAD ($head) differs from $tag ($tagged); publishing the tagged commit"
+            git checkout --detach "$tagged"
+          fi
+
+      - name: Test
+        run: |
+          node --test test/*.test.mjs
+          node --check lib/client.js
+          node --check lib/index.js
+
+      # Resumable: a rerun after a failed release step must reach the release
+      # instead of failing on "version already exists".
+      - name: Publish with provenance
+        run: |
+          name=$(node -p 'require("./package.json").name')
+          version=$(node -p 'require("./package.json").version')
+          if npm view "$name@$version" version >/dev/null 2>&1; then
+            echo "::notice::$name@$version is already published; skipping publish so the release can resume"
+          else
+            npm publish --provenance --access public
+          fi
+
+      # Only after the registry accepted the tarball, so a release never points
+      # at a version that failed to publish.
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag='${{ steps.release.outputs.tag }}'
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "release $tag already exists"
+          else
+            gh release create "$tag" --title "$tag" --generate-notes --verify-tag
+          fi

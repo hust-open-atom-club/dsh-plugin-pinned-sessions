@@ -59,7 +59,7 @@ async function loadBundle() {
 test('the browser bundle registers once under the package name', async () => {
   const { registrations } = await loadBundle()
   assert.equal(registrations.length, 1)
-  assert.equal(registrations[0].id, 'dsh-plugin-pinned-sessions')
+  assert.equal(registrations[0].id, '@hust-open-atom-club/dsh-plugin-pinned-sessions')
 })
 
 test('the factory stays inside the module table and exposes the Cordis face', async () => {
@@ -84,7 +84,7 @@ test('the manifest wires the browser bundle and the bundle layer', async () => {
   assert.equal(manifest.exports['./client'], './lib/client.js')
   assert.equal(manifest.dsh.client.platform, 'web')
   assert.equal(manifest.dsh.bundle.patch, './cordis.patch.yml')
-  assert.match(await read('cordis.patch.yml'), /name: dsh-plugin-pinned-sessions/)
+  assert.match(await read('cordis.patch.yml'), /name: '@hust-open-atom-club\/dsh-plugin-pinned-sessions'/)
 })
 
 /** Build the client context the seat touches, with one registered occupant. */
