@@ -1,5 +1,5 @@
 {
-  "name": "dsh-plugin-pinned-sessions",
+  "name": "@hust-open-atom-club/dsh-plugin-pinned-sessions",
   "version": "0.1.0",
   "description": "Pinned sessions as a top-of-sidebar alias section: pinned sessions stay in their workspace and also appear in a Pinned block above the workspace browser.",
   "license": "MulanPSL-2.0",

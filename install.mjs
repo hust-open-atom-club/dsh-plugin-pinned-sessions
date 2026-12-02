@@ -22,7 +22,7 @@ import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const PACKAGE = 'dsh-plugin-pinned-sessions'
+const PACKAGE = '@hust-open-atom-club/dsh-plugin-pinned-sessions'
 const here = dirname(fileURLToPath(import.meta.url))
 
 /** Parse the small flag surface this script needs. */

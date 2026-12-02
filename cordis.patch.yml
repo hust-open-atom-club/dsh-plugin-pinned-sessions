@@ -2,4 +2,4 @@
 # patch targets to change settings below.
 - insert:
     - id: pinned-sessions
-      name: dsh-plugin-pinned-sessions
+      name: '@hust-open-atom-club/dsh-plugin-pinned-sessions'

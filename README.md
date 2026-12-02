@@ -1,4 +1,4 @@
-# dsh-plugin-pinned-sessions
+# @hust-open-atom-club/dsh-plugin-pinned-sessions
 
 Pinned sessions as a **Pinned block at the top of the left sidebar**, next to
 the workspace tree — the Codex-style layout.
@@ -29,6 +29,17 @@ the workspace tree — the Codex-style layout.
 
 ## Install
 
+From the npm registry into a DSH profile:
+
+```bash
+dsh plugin --profile desktop add @hust-open-atom-club/dsh-plugin-pinned-sessions
+```
+
+then add the package name to that profile's `dsh.profile.bundles` (the profile
+`package.json` shown below). Restart DeepSeek Harness afterwards.
+
+From a checkout (no registry), with the package's own linking script:
+
 ```bash
 node install.mjs --dry-run          # print the plan for the desktop profile
 node install.mjs                    # link the package, add the bundle layer
@@ -47,10 +58,14 @@ Equivalent manual wiring:
 
 ```json
 {
-  "dependencies": { "dsh-plugin-pinned-sessions": "file:/path/to/dsh-plugin-pinned-sessions" },
+  "dependencies": { "@hust-open-atom-club/dsh-plugin-pinned-sessions": "file:/path/to/dsh-plugin-pinned-sessions" },
   "dsh": {
     "profile": {
-      "bundles": ["@deepseek-ai/dsh-base", "@deepseek-ai/dsh-web-app", "dsh-plugin-pinned-sessions"]
+      "bundles": [
+        "@deepseek-ai/dsh-base",
+        "@deepseek-ai/dsh-web-app",
+        "@hust-open-atom-club/dsh-plugin-pinned-sessions"
+      ]
     }
   }
 }
@@ -78,6 +93,43 @@ The host half (`lib/index.js`) has no behavior. The browser half
 - The block is a browser-side seat, not a new core slot: a future core release
   that renames `sidebar.workspaces` or stops exposing `uiWorkspace` requires
   updating this plugin.
+
+## Releasing
+
+`.github/workflows/publish.yml` publishes over **npm trusted publishing**
+(OIDC): the repository stores no npm token, and `npm publish` runs with
+`--provenance` so the registry links every tarball to this workflow run.
+
+One-time setup on npmjs.com — package settings → **Trusted Publisher** → GitHub
+Actions:
+
+| Field | Value |
+|:--|:--|
+| Organization or user | `hust-open-atom-club` |
+| Repository | `dsh-plugin-pinned-sessions` |
+| Workflow filename | `publish.yml` |
+| Allowed actions | `npm publish` (direct) — stage publish is always allowed |
+
+Equivalent CLI setup, with a locally authenticated npm:
+
+```bash
+npm trust github @hust-open-atom-club/dsh-plugin-pinned-sessions \
+  --repo hust-open-atom-club/dsh-plugin-pinned-sessions --file publish.yml --allow-publish
+```
+
+The first successful publish has to happen within two days of creating the
+configuration; that publish binds it to this repository's identity.
+
+Then release with **Actions → publish → Run workflow**:
+
+- `patch` / `minor` / `major` — the job runs `npm version`, pushes the release
+  commit and tag to `main`, publishes, and creates the GitHub release.
+- `none` — publishes the version already in `package.json`.
+
+Pushing a `v*` tag yourself runs the same job, with a check that the tag matches
+`package.json`; an already-published version is skipped so a failed release step
+can be resumed. `main` must allow the bot commit: with branch protection enabled,
+bump and merge a version PR first, then dispatch with `none`.
 
 ## License
 
