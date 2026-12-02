@@ -1,0 +1,52 @@
+{
+  "name": "dsh-plugin-pinned-sessions",
+  "version": "0.1.0",
+  "description": "Pinned sessions as a top-of-sidebar alias section: pinned sessions stay in their workspace and also appear in a Pinned block above the workspace browser.",
+  "license": "MulanPSL-2.0",
+  "author": "HUST OpenAtom Club",
+  "homepage": "https://github.com/hust-open-atom-club/dsh-plugin-pinned-sessions#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/hust-open-atom-club/dsh-plugin-pinned-sessions.git"
+  },
+  "bugs": {
+    "url": "https://github.com/hust-open-atom-club/dsh-plugin-pinned-sessions/issues"
+  },
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "plugin",
+    "sidebar",
+    "pinned-sessions",
+    "client-plugin"
+  ],
+  "type": "module",
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./lib/client.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web"
+    }
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}
