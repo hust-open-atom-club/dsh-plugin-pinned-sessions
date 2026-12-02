@@ -131,6 +131,20 @@ jobs:
             git push origin "$tag"
           fi
 
+      # A resumed release must publish the commit the tag points at, not whatever
+      # `main` looks like now: the release and the tarball have to describe the
+      # same tree. A tag trigger already checked out that commit.
+      - name: Align the checkout with the release tag
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          tag='${{ steps.release.outputs.tag }}'
+          head=$(git rev-parse HEAD)
+          tagged=$(git rev-parse -q --verify "refs/tags/$tag^{commit}" ||             git fetch --no-tags origin "refs/tags/$tag:refs/tags/$tag" -q &&             git rev-parse "refs/tags/$tag^{commit}")
+          if [ "$head" != "$tagged" ]; then
+            echo "::notice::HEAD ($head) differs from $tag ($tagged); publishing the tagged commit"
+            git checkout --detach "$tagged"
+          fi
+
       - name: Test
         run: |
           node --test test/*.test.mjs

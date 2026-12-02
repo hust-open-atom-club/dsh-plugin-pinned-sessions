@@ -126,7 +126,8 @@ Then release with **Actions → publish → Run workflow**:
   commit and tag to `main`, publishes, and creates the GitHub release. A
   version that is published, tagged *and* released counts as finished; anything
   else is an unfinished release, so a rerun continues it instead of bumping
-  twice.
+  twice — and it publishes from the tagged commit, so the tarball always matches
+  the release even when `main` has moved on.
 - `none` — publishes the version already in `package.json` without bumping.
 
 Pushing a `v*` tag yourself runs the same job, with a check that the tag matches
