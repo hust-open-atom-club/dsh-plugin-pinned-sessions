@@ -24,7 +24,7 @@ the workspace tree — the Codex-style layout.
 
 The Plugins page lists it as **置顶会话 / Pinned sessions** with its own pin icon:
 `locale/{zh,en}.json` carries the `meta.title`/`meta.description` pair, and
-`exports["./icon"]` carries the 512×512 PNG the inventory serves.
+`exports["./icon"]` carries the 512×512 SVG the inventory serves.
 
 ## Requirements
 
