@@ -76,10 +76,15 @@ Equivalent manual wiring:
 The host half (`lib/index.js`) has no behavior. The browser half
 (`lib/client.js`) is a prebuilt client bundle in the DSH module-loader format:
 
-1. It subscribes to `ctx.slots` for the `sidebar.workspaces` slot and wraps the
-   registered occupant component (`WorkspaceBrowser`) so the `Pinned` block
-   renders above it. The core browser keeps its search, tree, drag reorder and
-   dialogs untouched.
+1. It mounts the block beside the core browser inside the sidebar's browsing
+   region, in its own React root, so the core browser keeps its search, tree,
+   drag reorder, dialogs **and its state** untouched. Wrapping the registered
+   occupant would be simpler, but replacing the component at that position makes
+   React remount the browser — and the browser reads the shell-wide search
+   request counter while mounting (`lastSearchRequest` starts at 0), so a
+   remount after any search opened the search box by itself. The host renders
+   only while the shell binds `data-sidebar-scrollport` (wide column) and is
+   hidden on the 56px rail.
 2. The block reads the Workspace snapshot (`pinnedSessionIds`,
    `archivedSessionIds`, workspace membership) and the Session list snapshot,
    both through `useSyncExternalStore`, and calls
@@ -90,9 +95,10 @@ The host half (`lib/index.js`) has no behavior. The browser half
 
 ## Limits
 
-- The block is a browser-side seat, not a new core slot: a future core release
-  that renames `sidebar.workspaces` or stops exposing `uiWorkspace` requires
-  updating this plugin.
+- The block is a browser-side host, not a new core slot: it anchors on the
+  `data-sidebar-scrollport` / browsing-region structure of the sidebar shell, so
+  a core release that renames either attribute or stops exposing `uiWorkspace`
+  requires updating this plugin.
 
 ## Releasing
 
