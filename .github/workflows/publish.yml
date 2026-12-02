@@ -139,7 +139,12 @@ jobs:
         run: |
           tag='${{ steps.release.outputs.tag }}'
           head=$(git rev-parse HEAD)
-          tagged=$(git rev-parse -q --verify "refs/tags/$tag^{commit}" ||             git fetch --no-tags origin "refs/tags/$tag:refs/tags/$tag" -q &&             git rev-parse "refs/tags/$tag^{commit}")
+          if git rev-parse -q --verify "refs/tags/$tag^{commit}" >/dev/null; then
+            tagged=$(git rev-parse "refs/tags/$tag^{commit}")
+          else
+            git fetch -q --no-tags origin "refs/tags/$tag:refs/tags/$tag"
+            tagged=$(git rev-parse "refs/tags/$tag^{commit}")
+          fi
           if [ "$head" != "$tagged" ]; then
             echo "::notice::HEAD ($head) differs from $tag ($tagged); publishing the tagged commit"
             git checkout --detach "$tagged"
