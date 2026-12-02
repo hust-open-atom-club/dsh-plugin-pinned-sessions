@@ -1,11 +1,12 @@
 /**
- * Smoke tests for the prebuilt browser bundle and the package wiring.
+ * Contract tests for the prebuilt browser bundle and the package wiring.
  *
  * The bundle is a hand-written client module in DSH's loader format, so these
- * tests check the contract the Host and the browser depend on: one registration
- * under the package name, a factory that resolves only baseline externals, the
- * Cordis plugin face with the services the seat needs, and a seat that leaves
- * the core occupant exactly as it found it.
+ * tests pin what the Host, the module table and the sidebar shell depend on: one
+ * registration under the package name, a factory that resolves only baseline
+ * externals, the Cordis plugin face, a block that mounts (and disposes) beside
+ * the core browser without replacing it, and a stylesheet that follows the
+ * sidebar's own design tokens.
  */
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
@@ -25,35 +26,107 @@ const react = {
 
 const primitives = { IconPinFillRegular: () => null }
 
+/** Every root the bundle creates, so a test can assert mount and unmount. */
+const roots = []
+const reactDomClient = {
+  createRoot: (host) => {
+    const root = { host, rendered: null, unmounted: false }
+    root.render = (node) => { root.rendered = node }
+    root.unmount = () => { root.unmounted = true }
+    roots.push(root)
+    return root
+  },
+}
+
 const resolveExternal = (specifier) => {
   if (specifier === 'react') return react
+  if (specifier === 'react-dom/client') return reactDomClient
   if (specifier === '@deepseek-ai/dsh-client-ui-primitives') return primitives
   throw new Error('non-baseline external: ' + specifier)
 }
 
 /**
- * Load the bundle against captured loader registrations and a document that
- * records the stylesheet it mounts.
- * @returns the loader registrations and the recorded style elements.
+ * Document stub carrying the sidebar's browsing region: the scroll area that
+ * binds it, the region box, one host element and one style element.
  */
-async function loadBundle() {
-  const registrations = []
-  const styles = []
-  const document = {
+function makeDocument() {
+  const region = {
+    children: [],
+    firstElementChild: { tag: 'WorkspaceBrowser' },
+    insertBefore(node) {
+      node.isConnected = true
+      this.children.unshift(node)
+    },
+  }
+  const scrollport = { lastElementChild: region }
+  const hosts = []
+  const style = { id: '', textContent: '' }
+  const doc = {
+    body: { tag: 'body' },
+    querySelector: (selector) => (selector === '[data-sidebar-scrollport]' ? scrollport : null),
     getElementById: () => null,
+    // First request is the stylesheet, every later one is a host div.
     createElement: () => {
-      const style = { id: '', textContent: '' }
-      styles.push(style)
-      return style
+      if (style.id === '' && style.textContent === '') return style
+      const host = {
+        isConnected: false,
+        className: '',
+        attributes: {},
+        setAttribute(name) { this.attributes[name] = '' },
+        remove() { this.isConnected = false },
+      }
+      hosts.push(host)
+      return host
     },
     head: { append() {} },
   }
+  return { doc, region, hosts, style }
+}
+
+/** Load the bundle against the stub document and capture loader registrations. */
+async function loadBundle() {
+  roots.length = 0
+  const registrations = []
+  const dom = makeDocument()
+  const observers = []
+  class MutationObserverStub {
+    constructor(callback) { this.callback = callback; this.disconnected = false }
+    observe() {}
+    disconnect() { this.disconnected = true }
+  }
+  // Record observers through the constructor the bundle instantiates.
+  const RecordingObserver = class extends MutationObserverStub {
+    constructor(callback) { super(callback); observers.push(this) }
+  }
   vm.runInNewContext(await read('lib/client.js'), {
     window: { __ModuleLoader__: { load: (registration) => { registrations.push(registration) } } },
-    document,
+    document: dom.doc,
+    MutationObserver: RecordingObserver,
     console,
   })
-  return { registrations, styles }
+  return { registrations, dom, observers }
+}
+
+/** Client context stub: captures effect disposers and exposes the services. */
+function makeContext() {
+  const disposers = []
+  return {
+    disposers,
+    ctx: {
+      effect: (fn) => {
+        const dispose = fn()
+        disposers.push(dispose)
+        return dispose
+      },
+      locale: {
+        register: () => () => {},
+        bind: () => () => '',
+        subscribe: () => () => {},
+        getSnapshot: () => ({ revision: 1 }),
+      },
+      get: () => ({ list: { getSnapshot: () => ({}), subscribe: () => () => {} } }),
+    },
+  }
 }
 
 test('the browser bundle registers once under the package name', async () => {
@@ -70,8 +143,8 @@ test('the factory stays inside the module table and exposes the Cordis face', as
     return resolveExternal(specifier)
   })
   assert.equal(typeof face.apply, 'function')
-  assert.deepEqual([...face.inject], ['slots', 'workspaces', 'sessions', 'uiWorkspace', 'locale'])
-  assert.deepEqual(requested.sort(), ['@deepseek-ai/dsh-client-ui-primitives', 'react'])
+  assert.deepEqual([...face.inject], ['workspaces', 'sessions', 'uiWorkspace', 'locale'])
+  assert.deepEqual(requested.sort(), ['@deepseek-ai/dsh-client-ui-primitives', 'react', 'react-dom/client'])
 })
 
 test('the host half is a Cordis plugin', async () => {
@@ -87,54 +160,45 @@ test('the manifest wires the browser bundle and the bundle layer', async () => {
   assert.match(await read('cordis.patch.yml'), /name: '@hust-open-atom-club\/dsh-plugin-pinned-sessions'/)
 })
 
-/** Build the client context the seat touches, with one registered occupant. */
-function makeContext(occupant) {
-  const entries = [{ component: occupant, options: { name: 'sidebar.workspaces' } }]
-  const disposers = []
-  return {
-    entries,
-    disposers,
-    ctx: {
-      effect: (fn) => { const dispose = fn(); disposers.push(dispose); return dispose },
-      locale: {
-        register: () => () => {},
-        bind: () => () => '',
-        subscribe: () => () => {},
-        getSnapshot: () => ({ revision: 1 }),
-      },
-      get: () => ({ list: { getSnapshot: () => ({}), subscribe: () => () => {} } }),
-      slots: { entries: () => entries, subscribe: () => () => {} },
-    },
-  }
-}
-
-test('the seat wraps the browsing-region occupant and restores it on dispose', async () => {
-  const { registrations } = await loadBundle()
+test('applying mounts the block beside the core browser instead of replacing it', async () => {
+  const { registrations, dom } = await loadBundle()
   const face = registrations[0].factory(resolveExternal)
-  /** The core occupant this plugin must leave untouched when it goes away. */
-  function Occupant() { return null }
-  const { ctx, entries, disposers } = makeContext(Occupant)
+  const { ctx } = makeContext()
 
   face.apply(ctx)
-  assert.notEqual(entries[0].component, Occupant, 'the occupant must be wrapped while mounted')
-  assert.equal(entries[0].component.__dshPinnedWrapper, true)
-  assert.equal(entries[0].component.__dshPinnedOriginal, Occupant)
+  assert.equal(dom.hosts.length, 1, 'exactly one host is created')
+  assert.equal(dom.hosts[0].isConnected, true, 'the host attaches to the browsing region')
+  assert.equal(dom.region.children[0], dom.hosts[0], 'the host renders above the core browser')
+  assert.equal(dom.region.firstElementChild.tag, 'WorkspaceBrowser', 'the core browser element is untouched')
+  assert.equal(roots.length, 1, 'the block renders in its own root')
+  assert.notEqual(roots[0].rendered, null, 'the section is rendered')
+})
 
+test('disposing unmounts the block and drops the host', async () => {
+  const { registrations, dom, observers } = await loadBundle()
+  const face = registrations[0].factory(resolveExternal)
+  const { ctx, disposers } = makeContext()
+
+  face.apply(ctx)
+  const host = dom.hosts[0]
+  const observer = observers[0]
   for (const dispose of disposers.reverse()) if (typeof dispose === 'function') dispose()
-  assert.equal(entries[0].component, Occupant, 'disposing must restore the core occupant')
+  assert.equal(host.isConnected, false, 'the host leaves the DOM')
+  assert.equal(roots[0].unmounted, true, 'the React root is unmounted')
+  assert.equal(observer.disconnected, true, 'the attach observer stops watching')
 })
 
 test('applying mounts one stylesheet built from the sidebar design tokens', async () => {
-  const { registrations, styles } = await loadBundle()
+  const { registrations, dom } = await loadBundle()
   const face = registrations[0].factory(resolveExternal)
-  const { ctx } = makeContext(function Occupant() { return null })
+  const { ctx } = makeContext()
 
   face.apply(ctx)
-  assert.equal(styles.length, 1)
-  const css = styles[0].textContent
-  for (const selector of ['.dsh-pinned{', '.dsh-pinned__row{', '.dsh-pinned__unpin:focus-visible']) {
+  const css = dom.style.textContent
+  for (const selector of ['.dsh-pinned{', '.dsh-pinned__row{', '.dsh-pinned__unpin:focus-visible', '.dsh-pinned-host{']) {
     assert.ok(css.includes(selector), 'missing ' + selector)
   }
   assert.ok(css.includes('var(--dsw-radius-md)'), 'rows must use the sidebar radius token')
+  assert.ok(css.includes('[data-sidebar-scrollport] .dsh-pinned-host'), 'the host hides on the collapsed rail')
   assert.ok(!css.includes('undefined'), 'no broken token interpolation')
 })
