@@ -27,12 +27,12 @@
     "./client": "./lib/client.js",
     "./package.json": "./package.json",
     "./locale/*.json": "./locale/*.json",
-    "./icon": "./icon.png"
+    "./icon": "./icon.svg"
   },
   "files": [
     "lib",
     "locale/*.json",
-    "icon.png",
+    "icon.svg",
     "cordis.patch.yml",
     "README.md"
   ],
@@ -54,5 +54,5 @@
   "publishConfig": {
     "access": "public"
   },
-  "icon": "icon.png"
+  "icon": "icon.svg"
 }
